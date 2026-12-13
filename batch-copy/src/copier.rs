@@ -9,6 +9,7 @@ use tokio_postgres::NoTls;
 use crate::actor::{run_batch_insert_actor, BatchCopyActor, BatchCopyMessage};
 use crate::config::Configuration;
 use crate::errors::BatchCopyDatabaseError;
+use crate::metrics::{ActorMetrics, BatchCopyMetrics};
 use crate::BatchCopyRow;
 
 type Pool = bb8::Pool<PostgresConnectionManager<NoTls>>;
@@ -20,6 +21,7 @@ where
     T: BatchCopyRow + Send,
 {
     sender: mpsc::Sender<BatchCopyMessage<T>>,
+    metrics: std::sync::Arc<ActorMetrics>,
 }
 
 impl<T> Copier<T>
@@ -56,10 +58,14 @@ where
 
         // Construct the channel pair and spawn the actor
         let (tx, rx) = mpsc::channel::<BatchCopyMessage<T>>(cfg.max_channel_capacity);
-        let actor = BatchCopyActor::<T>::new(rx, pool, cfg.max_rows_per_batch);
+        let metrics = std::sync::Arc::new(ActorMetrics::new());
+        let actor = BatchCopyActor::<T>::new(rx, pool, cfg.max_rows_per_batch, metrics.clone());
         tokio::spawn(run_batch_insert_actor(actor, cfg.flush_timer_ms));
 
-        Ok(Self { sender: tx })
+        Ok(Self {
+            sender: tx,
+            metrics,
+        })
     }
 
     pub async fn send(&self, row: T) {
@@ -74,6 +80,13 @@ where
 
     pub fn ddl(&self) -> &'static str {
         T::DDL_STATEMENT
+    }
+
+    /// Take a point-in-time snapshot of the actor's runtime metrics.
+    ///
+    /// Cheap and lock-free: each counter is a single atomic load.
+    pub fn metrics(&self) -> BatchCopyMetrics {
+        self.metrics.snapshot()
     }
 
     pub async fn flush(&self) {
