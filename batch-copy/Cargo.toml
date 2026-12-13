@@ -16,7 +16,6 @@ bb8-postgres = { version = "0.8.1" }
 builder-pattern = { version = "0.4.2" }
 futures-util = { version = "0.3.26" }
 log = "0.4.17"
-rand = { version = "0.8.5" }
 thiserror = { version = "1.0.38" }
 tokio = { version = "1.25.0", features = ["macros"] }
 tokio-postgres = { version = "0.7.7" }

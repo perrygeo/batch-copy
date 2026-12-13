@@ -8,6 +8,8 @@ pub mod config;
 pub mod copier;
 /// Potential error states
 pub mod errors;
+/// Runtime metrics for the batch copy actor
+pub mod metrics;
 /// see `Reader`
 pub mod reader;
 
@@ -18,6 +20,9 @@ pub use config::Configuration;
 
 #[doc(inline)]
 pub use copier::Copier;
+
+#[doc(inline)]
+pub use metrics::BatchCopyMetrics;
 
 #[doc(inline)]
 pub use reader::Reader;
