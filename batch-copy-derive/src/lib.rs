@@ -47,7 +47,12 @@ fn derive_impl(input: DeriveInput) -> syn::Result<TokenStream2> {
 
     let field_names: Vec<String> = fields
         .iter()
-        .map(|f| f.ident.as_ref().unwrap().to_string())
+        .map(|f| {
+            f.ident
+                .as_ref()
+                .expect("named struct fields always have an identifier")
+                .to_string()
+        })
         .collect();
 
     let columns = field_names.join(", ");
@@ -72,7 +77,11 @@ fn derive_impl(input: DeriveInput) -> syn::Result<TokenStream2> {
 
     let field_idents: Vec<&Ident> = fields
         .iter()
-        .map(|f| f.ident.as_ref().unwrap())
+        .map(|f| {
+            f.ident
+                .as_ref()
+                .expect("named struct fields always have an identifier")
+        })
         .collect();
 
     let field_types: Vec<&Type> = fields.iter().map(|f| &f.ty).collect();
@@ -143,8 +152,7 @@ fn derive_impl(input: DeriveInput) -> syn::Result<TokenStream2> {
 fn extract_table_name(input: &DeriveInput) -> syn::Result<String> {
     for attr in &input.attrs {
         if attr.path().is_ident("batch_copy") {
-            let nested =
-                attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
+            let nested = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
             for meta in nested {
                 if let Meta::NameValue(nv) = meta {
                     if nv.path.is_ident("table") {
@@ -294,9 +302,7 @@ fn infer_pg_type(ty: &Type) -> Option<TokenStream2> {
                 if let PathArguments::AngleBracketed(ab) = &last.arguments {
                     if let Some(GenericArgument::Type(Type::Path(inner))) = ab.args.first() {
                         if inner.path.is_ident("u8") {
-                            return Some(
-                                quote! { ::batch_copy::__private::Type::BYTEA },
-                            );
+                            return Some(quote! { ::batch_copy::__private::Type::BYTEA });
                         }
                     }
                 }

@@ -51,8 +51,13 @@ where
         }
 
         // Start connection
-        let mut connection = self.pool.get().await.unwrap();
-        let transaction = connection.transaction().await.unwrap();
+        let mut connection = self.pool.get().await.expect(
+            "failed to acquire a connection from the pool; the actor cannot flush pending rows",
+        );
+        let transaction = connection
+            .transaction()
+            .await
+            .expect("failed to begin transaction; the actor cannot flush pending rows");
 
         // Swap out rows
         let mut target_rows: Vec<T> = Vec::with_capacity(self.rows.len());
@@ -60,12 +65,13 @@ where
         let nrows = &target_rows.len();
 
         // see https://github.com/sfackler/rust-postgres/blob/master/tokio-postgres/tests/test/binary_copy.rs
-        let sink_result = transaction.copy_in(T::COPY_STATEMENT).await;
-        if let Err(e) = sink_result {
-            log::error!("\tterminating transaction, COPY is invalid\n\t{e}");
-            return 0;
-        }
-        let sink = sink_result.unwrap();
+        let sink = match transaction.copy_in(T::COPY_STATEMENT).await {
+            Ok(sink) => sink,
+            Err(e) => {
+                log::error!("\tterminating transaction, COPY is invalid\n\t{e}");
+                return 0;
+            }
+        };
 
         let writer = BinaryCopyInWriter::new(sink, T::TYPES);
         pin_mut!(writer);
@@ -83,8 +89,14 @@ where
         }
 
         if !errors {
-            let nrows = writer.finish().await.unwrap();
-            transaction.commit().await.unwrap();
+            let nrows = writer
+                .finish()
+                .await
+                .expect("failed to finish COPY writer after all rows were accepted");
+            transaction
+                .commit()
+                .await
+                .expect("failed to commit transaction after COPY succeeded; rows may be lost");
             nrows
         } else {
             log::error!("\tterminating transaction, data loss has occured! {nrows} rows discarded");
@@ -103,11 +115,15 @@ where
                     self.flush().await;
                     // set the last_flushed
                 }
-                output_chan.send(1).unwrap();
+                output_chan
+                    .send(1)
+                    .expect("failed to notify caller: the oneshot receiver was dropped, i.e. the caller is gone");
             }
             BatchCopyMessage::Flush(output_chan) => {
                 self.flush().await;
-                output_chan.send(1).unwrap();
+                output_chan
+                    .send(1)
+                    .expect("failed to notify caller: the oneshot receiver was dropped, i.e. the caller is gone");
             }
         }
     }
