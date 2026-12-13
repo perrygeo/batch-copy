@@ -1,7 +1,7 @@
 default:
 	@grep '^[a-zA-Z_-]*:' $(MAKEFILE_LIST) | grep -v '=' | cut -d: -f1
 
-.PHONY: default check-deps dbup dbdown doc test test-examples test-coverage watch
+.PHONY: default check-deps dbup dbdown doc test test-examples test-coverage bench watch
 
 DATABASE_URL:=postgresql://postgres:password@localhost:5432/postgres
 
@@ -43,6 +43,11 @@ test-examples: test
 	cargo run --quiet --example load_csv
 	@psql ${DATABASE_URL} -c "SELECT count(*) FROM spotprices" | grep 9000 > /dev/null
 	cargo run --quiet --example roundtrip
+
+bench: dbup
+	export DATABASE_URL=${DATABASE_URL}
+	cargo run --quiet --release --example benchmark
+	cargo run --quiet --release --example benchmark-read
 
 test-fail:
 	export DATABASE_URL=${DATABASE_URL}
