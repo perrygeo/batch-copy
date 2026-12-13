@@ -1,7 +1,7 @@
 default:
 	@grep '^[a-zA-Z_-]*:' $(MAKEFILE_LIST) | grep -v '=' | cut -d: -f1
 
-.PHONY: default check-deps dbup dbdown doc test test-examples test-coverage watch 
+.PHONY: default check-deps dbup dbdown doc test test-examples test-coverage watch
 
 DATABASE_URL:=postgresql://postgres:password@localhost:5432/postgres
 
@@ -9,7 +9,7 @@ check-deps:
 	cargo upgrade --dry-run --verbose
 
 dbup:
-	cd db && docker compose up -d database 
+	cd db && docker compose up -d database
 	while ! nc -z localhost 5432; do sleep 1; echo "waiting on postgres..."; done;
 	docker ps | grep batch
 
@@ -24,7 +24,6 @@ test: dbup doc
 
 test-coverage:
 	cargo tarpaulin --out Html --implicit-test-threads
-	open tarpaulin-report.html
 
 test-examples: test
 	export DATABASE_URL=${DATABASE_URL}
@@ -41,7 +40,7 @@ test-examples: test
 
 	@psql ${DATABASE_URL} -c "DROP TABLE IF EXISTS spotprices"
 	@psql ${DATABASE_URL} -c "CREATE TABLE spotprices (dt TIMESTAMPTZ, instance TEXT, os TEXT, region TEXT, az TEXT, price FLOAT8);"
-	cargo run --quiet --example load_csv 
+	cargo run --quiet --example load_csv
 	@psql ${DATABASE_URL} -c "SELECT count(*) FROM spotprices" | grep 9000 > /dev/null
 	cargo run --quiet --example roundtrip
 
